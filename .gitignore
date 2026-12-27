@@ -1,0 +1,36 @@
+# Environment & secrets
+.env
+.env.*
+*.env
+!.env.example
+
+# Rust build outputs
+target/
+**/target/
+
+# Compiled binaries & local registry backups
+bin/
+dist/
+backup/
+*.exe
+*.pdb
+*.res
+
+# Logs & OS junk
+*.log
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Local handoff / scratch docs & registry backups
+HANDOFF.md
+*.reg
+*.bak
+
+# Code signing keys & certificates
+*.pfx
+*.p12
+*.pem
+*.key
+*.cer
+*.crt
