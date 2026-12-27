@@ -1,0 +1,87 @@
+name: Build Windows executables
+
+# Compiles the four Windows suite executables (quicksearch.exe, rust-explorer.exe,
+# rust-taskbar.exe, win-lite-settings.exe) on a Linux runner using cargo-zigbuild,
+# which cross-compiles Windows binaries without needing a Windows machine.
+#
+# This assumes the repository root is the cargo workspace (Cargo.toml next to
+# this .github folder). If the workspace instead lives in a `winlite/` subfolder,
+# move this file to the repository root's `.github/workflows/` and change both
+# `working-directory` values below to `winlite` (and the cache `workspaces` and
+# upload `path` to `winlite -> target` / `winlite/bin/*.exe`).
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    name: Host tests (Linux)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable)
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+
+      - name: Run crate unit tests
+        run: |
+          cargo test -p win-lite-core
+          cargo test -p quicksearch
+          cargo test -p rust-taskbar
+          cargo test -p rust-explorer
+
+  build-x64:
+    name: Build x64 Windows executables
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust (stable) + Windows GNU target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-gnu
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: . -> target
+
+      - name: Install Zig 0.15.2
+        run: |
+          curl -sSL "https://ziglang.org/download/0.15.2/zig-x86_64-linux-0.15.2.tar.xz" -o /tmp/zig.tar.xz
+          mkdir -p "$HOME/.local/zig"
+          tar -xJf /tmp/zig.tar.xz -C "$HOME/.local/zig" --strip-components=1
+          echo "$HOME/.local/zig" >> "$GITHUB_PATH"
+
+      - name: Install cargo-zigbuild
+        run: cargo install cargo-zigbuild --version 0.25.1 --locked
+
+      - name: Build all four executables (x64)
+        run: bash scripts/build_all.sh x64
+
+      - name: Show outputs
+        run: ls -lh bin/*.exe && sha256sum bin/*.exe
+
+      - name: Upload executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: winlite-x64
+          path: bin/*.exe
+          if-no-files-found: error
